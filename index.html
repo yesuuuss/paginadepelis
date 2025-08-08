@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Streaming Movies</title>
+ 
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+     
+        .movie-card {
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+   
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white font-sans">
+
+   
+    <nav class="p-4 bg-black bg-opacity-70 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-3xl font-bold text-white">Movie Streaming</h1>
+            <div>
+                <input type="text" id="searchInput" placeholder="Buscar película..." class="p-2 rounded-md bg-gray-700 text-white placeholder-gray-300" oninput="buscarPelicula()">
+            </div>
+        </div>
+    </nav>
+
+
+    <h2 class="text-4xl text-center mt-8 mb-4 font-semibold">Películas Disponibles</h2>
+
+
+    <div id="contenido" class="container mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 px-4">
+
+    </div>
+
+
+    <h2 class="text-4xl text-center mt-8 mb-4 font-semibold">Cartelera</h2>
+    <div id="cartelera" class="container mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 px-4">
+
+    </div>
+
+  
+    <div id="loadingSpinner" class="flex justify-center items-center my-8" style="display: none;">
+        <div class="spinner"></div>
+    </div>
+
+    <script>
+        const apiKey = 'bd4a41d0a7msh8607f3352baad5cp1386cbjsn9674b273e82c';
+        const apiHost = 'streaming-availability.p.rapidapi.com';
+
+    
+        function obtenerCartelera() {
+            document.getElementById('loadingSpinner').style.display = 'flex'; 
+
+            const url = `https://${apiHost}/show?type=movie`; 
+            const headers = {
+                'X-RapidAPI-Host': apiHost,
+                'X-RapidAPI-Key': apiKey
+            };
+
+            fetch(url, { method: 'GET', headers: headers })
+                .then(response => response.json())
+                .then(data => {
+                    console.log(data); 
+                    mostrarCartelera(data);
+                })
+                .catch(error => {
+                    console.error('Error al obtener la cartelera:', error);
+                    alert('Hubo un error al cargar la cartelera. Intenta nuevamente.');
+                });
+        }
+
+       
+        function mostrarCartelera(data) {
+            document.getElementById('loadingSpinner').style.display = 'none'; 
+
+            const cartelera = document.getElementById('cartelera');
+            cartelera.innerHTML = ''; 
+
+            if (data && data.results) {
+                data.results.forEach(movie => {
+                    const movieCard = document.createElement('div');
+                    movieCard.classList.add('movie-card', 'bg-gray-800', 'hover:shadow-lg', 'transition-all', 'duration-300');
+
+                    movieCard.innerHTML = `
+                        <img class="w-full h-56 object-cover" src="${movie.poster}" alt="${movie.title}">
+                        <div class="p-4">
+                            <h3 class="text-2xl font-semibold">${movie.title}</h3>
+                            <p class="mt-2 text-gray-400">${movie.overview.slice(0, 100)}...</p>
+                            <p class="mt-2 text-gray-300">Géneros: ${movie.genres ? movie.genres.join(', ') : 'Desconocido'}</p>
+                        </div>
+                    `;
+                    cartelera.appendChild(movieCard);
+                });
+            } else {
+                cartelera.innerHTML = '<p class="text-center text-xl">No se encontraron películas para la cartelera.</p>';
+            }
+        }
+
+    
+        function buscarPelicula() {
+            const searchInput = document.getElementById('searchInput').value;
+            if (!searchInput) {
+                return;
+            }
+
+            document.getElementById('loadingSpinner').style.display = 'flex';
+
+            const url = `https://${apiHost}/show?type=movie&title=${searchInput}`;
+            const headers = {
+                'X-RapidAPI-Host': apiHost,
+                'X-RapidAPI-Key': apiKey
+            };
+
+            fetch(url, { method: 'GET', headers: headers })
+                .then(response => response.json())
+                .then(data => {
+                    console.log(data); 
+                    const movieId = data && data.results && data.results[0]?.id;
+                    if (movieId) {
+                        obtenerDatos(movieId);
+                    } else {
+                        alert('No se encontraron películas con ese nombre');
+                        document.getElementById('loadingSpinner').style.display = 'none'; 
+                    }
+                })
+                .catch(error => {
+                    console.error('Error al buscar la película:', error);
+                    alert('Hubo un error al buscar la película. Intenta nuevamente.');
+                    document.getElementById('loadingSpinner').style.display = 'none'; 
+                });
+        }
+
+       
+        function obtenerDatos(movieId) {
+            const url = `https://${apiHost}/show?type=movie&id=${movieId}`;
+            const headers = {
+                'X-RapidAPI-Host': apiHost,
+                'X-RapidAPI-Key': apiKey
+            };
+
+            fetch(url, { method: 'GET', headers: headers })
+                .then(response => response.json())
+                .then(data => mostrarDatos(data))
+                .catch(error => {
+                    console.error('Error en la respuesta de la API:', error);
+                    alert('Hubo un error al obtener los detalles de la película.');
+                });
+        }
+
+        function mostrarDatos(data) {
+            document.getElementById('loadingSpinner').style.display = 'none'; 
+
+            const contenido = document.getElementById('contenido');
+            contenido.innerHTML = '';
+
+            if (data && data.movie) {
+                const movie = data.movie;
+                const movieCard = document.createElement('div');
+                movieCard.classList.add('movie-card', 'bg-gray-800', 'hover:shadow-lg', 'transition-all', 'duration-300');
+
+                movieCard.innerHTML = `
+                    <img class="w-full h-56 object-cover" src="${movie.poster}" alt="${movie.title}">
+                    <div class="p-4">
+                        <h3 class="text-2xl font-semibold">${movie.title}</h3>
+                        <p class="mt-2 text-gray-400">${movie.overview.slice(0, 100)}...</p>
+                        <p class="mt-2 text-gray-300">Géneros: ${movie.genres.join(', ')}</p>
+                    </div>
+                `;
+
+                contenido.appendChild(movieCard);
+            } else {
+                contenido.innerHTML = '<p class="text-center text-xl">No se encontraron resultados.</p>';
+            }
+        }
+
+
+        window.onload = obtenerCartelera;
+    </script>
+</body>
+</html>
